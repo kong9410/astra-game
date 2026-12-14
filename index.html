@@ -474,27 +474,39 @@ function chooseAI(g,level){
   const expert=level===3;
   const options=level>=2?hardOptions(g,expert?14:10,expert):candidates(g,6),pick=list=>list[Math.floor(Math.random()*list.length)];
   if(options[0].next.win===1)return options[0].actions;
-  if(level===0){
-    const moves=options.filter(o=>o.actions[0].to!==undefined);
-    const fences=options.filter(o=>o.actions[0].wall!==undefined);
-    if(fences.length&&Math.random()<0.12)return pick(fences).actions;
-    return (Math.random()<0.67?moves[0]:pick(moves)).actions;
-  }
-  if(level===1){
+  if(level===0||level===1){
     const safe=options.filter(o=>!steps(o.next).some(i=>goal(i,0)));
     const pool=safe.length&&safe.length<options.length&&Math.random()<.75?safe:options;
     const moves=pool.filter(o=>o.actions[0].to!==undefined);
     if(!moves.length)return pick(pool).actions;
     const current=evaluate(g);
     const walls=pool.filter(o=>o.actions[0].wall!==undefined&&o.value>current);
-    if(walls.length&&Math.random()<.10)return pick(walls).actions;
+    const wallChance=level===0 ? .10 : .25;
+    if(walls.length&&Math.random()<wallChance)return pick(walls).actions;
     // Allow an occasional side step, without deliberately backtracking.
     const margin=Math.random()<.28?110:6;
     return pick(moves.filter(o=>o.value>=moves[0].value-margin)).actions;
   }
+  if(level===2){
+    // Sometimes race or place a wall based only on the current board.
+    const roll=Math.random();
+    if(roll<.45){
+      const moves=steps(g).map(to=>({to,left:distance(g,1,to)}));
+      const shortest=Math.min(...moves.map(o=>o.left));
+      const to=pick(moves.filter(o=>o.left===shortest)).to;
+      const next=play(g,{to});
+      if(!next.bonus)return [{to}];
+      return [{to},...rankedWalls(next,1)[0].actions];
+    }
+    if(roll<.63&&g.stock[1]){
+      const current=evaluate(g);
+      const walls=rankedWalls(g,6).filter(o=>o.value>=current-13&&!steps(o.next).some(to=>goal(to,0)));
+      if(walls.length)return pick(walls).actions;
+    }
+  }
   let best=-Infinity,action=options[0].actions;
   for(const o of options){
-    const score=search(o.next,expert?6:4,best,Infinity,expert);
+    const score=search(o.next,expert?6:2,best,Infinity,expert);
     if(score>best){best=score;action=o.actions;}
   }
   return action;
