@@ -482,15 +482,15 @@ function chooseAI(g,level){
   }
   if(level===1){
     const safe=options.filter(o=>!steps(o.next).some(i=>goal(i,0)));
-    const pool=safe.length?safe:options;
-    // Vary close calls, with an occasional detour to a side lane.
-    const close=pool.filter(o=>o.value>=pool[0].value-25);
-    if(close.length===1&&g.round<=3&&Math.random()<.18){
-      const detours=pool.filter(o=>o.actions[0].to!==undefined&&o.value>=pool[0].value-110&&
-        Math.abs(col(o.next.p[1])-MID)>Math.abs(col(g.p[1])-MID));
-      if(detours.length)return pick(detours).actions;
-    }
-    return pick(close).actions;
+    const pool=safe.length&&safe.length<options.length&&Math.random()<.75?safe:options;
+    const moves=pool.filter(o=>o.actions[0].to!==undefined);
+    if(!moves.length)return pick(pool).actions;
+    const current=evaluate(g);
+    const walls=pool.filter(o=>o.actions[0].wall!==undefined&&o.value>current);
+    if(walls.length&&Math.random()<.10)return pick(walls).actions;
+    // Allow an occasional side step, without deliberately backtracking.
+    const margin=Math.random()<.28?110:6;
+    return pick(moves.filter(o=>o.value>=moves[0].value-margin)).actions;
   }
   let best=-Infinity,action=options[0].actions;
   for(const o of options){
